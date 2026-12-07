@@ -28,9 +28,14 @@ main{flex:1;display:flex;flex-direction:column}
 label.r{font-size:13px;color:var(--texto2)}
 .busca{display:flex;align-items:center;gap:8px;background:var(--sup);border:1px solid var(--linha);border-radius:10px;padding:0 12px;height:48px}
 .busca input{border:0;outline:none;flex:1;font-size:17px;font-family:inherit;color:var(--texto);background:transparent;min-width:0}
-.chips{display:flex;gap:8px}
-.chip{height:44px;padding:0 18px;border-radius:999px;font-size:15px;font-weight:600;font-family:inherit;cursor:pointer;background:var(--sup);color:var(--petT);border:1px solid var(--linha)}
+.chips{display:flex;gap:6px;align-items:center}
+.chip{height:44px;padding:0 13px;border-radius:999px;font-size:15px;font-weight:600;font-family:inherit;cursor:pointer;background:var(--sup);color:var(--petT);border:1px solid var(--linha)}
 .chip[aria-pressed="true"]{background:var(--pet);color:#FFF;border-color:var(--pet)}
+.nav{margin-left:auto;position:relative;display:grid;grid-template-columns:1fr 1fr;align-items:center;width:104px;height:44px;padding:3px;border-radius:999px;border:1px solid var(--linha);background:var(--sup);cursor:pointer;font-family:inherit}
+.nav::before{content:"";position:absolute;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);border-radius:999px;background:var(--pet);transition:transform .18s ease}
+.nav[aria-checked="true"]::before{transform:translateX(100%)}
+.nav span{position:relative;z-index:1;font-size:14px;font-weight:600;color:var(--petT);text-align:center}
+.nav[aria-checked="false"] .op-maps,.nav[aria-checked="true"] .op-waze{color:#FFF}
 .cont{font-size:13px;color:var(--texto2)}
 #lista{padding:0 16px 24px;display:flex;flex-direction:column;gap:10px;list-style:none;margin:0}
 .card{background:var(--sup);border:1px solid var(--linha);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
@@ -89,12 +94,15 @@ label.r{font-size:13px;color:var(--texto2)}
     <label class="r" for="q">Buscar produtor</label>
     <div class="busca">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5B6B78" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-      <input id="q" type="search" placeholder="Digite parte do nome ou município" autocomplete="off" enterkeyhint="search">
+      <input id="q" type="search" placeholder="Nome ou município" autocomplete="off" enterkeyhint="search">
     </div>
     <div class="chips" role="group" aria-label="Filtrar por categoria">
       <button class="chip" type="button" data-cat="todos" aria-pressed="true">Todos</button>
       <button class="chip" type="button" data-cat="abate" aria-pressed="false">Abate</button>
       <button class="chip" type="button" data-cat="leitao" aria-pressed="false">Leitão</button>
+      <button id="nav" class="nav" type="button" role="switch" aria-checked="false" aria-label="Aplicativo de rota: desligado = Maps, ligado = Waze">
+        <span class="op-maps">Maps</span><span class="op-waze">Waze</span>
+      </button>
     </div>
     <div id="cont" class="cont"></div>
   </div>
@@ -105,9 +113,10 @@ label.r{font-size:13px;color:var(--texto2)}
 <script>
 "use strict";
 const ARQ_DADOS = "data/produtores.enc";
-const K_SENHA = "prod_senha", K_PACOTE = "prod_pacote", K_CAT = "prod_cat";
+const K_SENHA = "prod_senha", K_PACOTE = "prod_pacote", K_CAT = "prod_cat", K_NAV = "prod_nav";
 const $ = (id) => document.getElementById(id);
 let produtores = [], categoria = localStorage.getItem(K_CAT) || "todos", atualizadoEm = null;
+let navegador = localStorage.getItem(K_NAV) === "waze" ? "waze" : "maps"; // padrão: Google Maps
 
 // ---------- Criptografia (mesmo padrão do scripts/gerar_dados.py) ----------
 const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
@@ -215,6 +224,9 @@ function dataBR(iso) {
 
 let tempo;
 $("q").addEventListener("input", () => { clearTimeout(tempo); tempo = setTimeout(desenhar, 120); });
+$("nav").addEventListener("click", () => {
+  navegador = navegador === "maps" ? "waze" : "maps"; localStorage.setItem(K_NAV, navegador); desenhar();
+});
 document.querySelectorAll(".chip").forEach((b) => b.addEventListener("click", () => {
   categoria = b.dataset.cat; localStorage.setItem(K_CAT, categoria); desenhar();
 }));
@@ -223,6 +235,8 @@ const ICONE_PIN = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" s
 
 function desenhar() {
   document.querySelectorAll(".chip").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.cat === categoria)));
+  $("nav").setAttribute("aria-checked", String(navegador === "waze"));
+  const nomeApp = navegador === "waze" ? "Waze" : "Maps";
   const termos = normalizar($("q").value.trim()).split(/\s+/).filter(Boolean);
   const vis = produtores.filter((p) =>
     (categoria === "todos" || (categoria === "abate" && p.a) || (categoria === "leitao" && p.l)) &&
@@ -239,9 +253,11 @@ function desenhar() {
     if (p.l) { const t = document.createElement("span"); t.className = "tag t-le"; t.textContent = "Leitão"; tags.append(t); }
     li.append(tags);
     const a = document.createElement("a"); a.className = "maps"; a.target = "_blank"; a.rel = "noopener";
-    a.href = "https://www.google.com/maps/dir/?api=1&destination=" + p.la + "," + p.lo;
-    a.innerHTML = ICONE_PIN; a.append(" Abrir no Maps");
-    a.setAttribute("aria-label", "Abrir no Maps: " + p.n);
+    a.href = navegador === "waze"
+      ? "https://waze.com/ul?ll=" + p.la + "," + p.lo + "&navigate=yes"
+      : "https://www.google.com/maps/dir/?api=1&destination=" + p.la + "," + p.lo;
+    a.innerHTML = ICONE_PIN; a.append(" Abrir no " + nomeApp);
+    a.setAttribute("aria-label", "Abrir no " + nomeApp + ": " + p.n);
     li.append(a);
     frag.append(li);
   }
