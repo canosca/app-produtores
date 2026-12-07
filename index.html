@@ -36,6 +36,11 @@ label.r{font-size:13px;color:var(--texto2)}
 .nav[aria-checked="true"]::before{transform:translateX(100%)}
 .nav span{position:relative;z-index:1;font-size:14px;font-weight:600;color:var(--petT);text-align:center}
 .nav[aria-checked="false"] .op-maps,.nav[aria-checked="true"] .op-waze{color:#FFF}
+.instalar{margin:12px 16px 0;height:48px;border-radius:10px;border:1px dashed var(--pet);background:var(--sup);color:var(--petT);font-size:16px;font-weight:600;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}
+.fundoAj{position:fixed;inset:0;background:rgba(31,42,51,.55);display:flex;align-items:flex-end;justify-content:center;z-index:10;padding:16px}
+.ajuda{background:var(--sup);border-radius:14px;padding:20px;max-width:440px;width:100%;display:flex;flex-direction:column;gap:12px;font-size:16px;line-height:1.45}
+.ajuda h2{margin:0;font-size:19px}.ajuda ol{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:8px}
+.ajuda button{height:48px;border:0;border-radius:10px;background:var(--pet);color:#FFF;font-size:16px;font-weight:600;font-family:inherit}
 .cont{font-size:13px;color:var(--texto2)}
 #lista{padding:0 16px 24px;display:flex;flex-direction:column;gap:10px;list-style:none;margin:0}
 .card{background:var(--sup);border:1px solid var(--linha);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
@@ -90,6 +95,10 @@ label.r{font-size:13px;color:var(--texto2)}
 <!-- Tela 2: lista -->
 <main id="telaLista" class="oculto">
   <div id="status" class="status st-ok" role="status"></div>
+  <button id="btInstalar" class="instalar oculto" type="button">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M12 8v6M9 11h6"/></svg>
+    Adicionar atalho na tela inicial
+  </button>
   <div class="topo">
     <label class="r" for="q">Buscar produtor</label>
     <div class="busca">
@@ -109,6 +118,14 @@ label.r{font-size:13px;color:var(--texto2)}
   <ul id="lista"></ul>
   <div class="rodape"><button id="btSair" class="link" type="button">Trocar senha deste celular</button></div>
 </main>
+
+<div id="ajudaInstalar" class="fundoAj oculto" role="dialog" aria-modal="true" aria-labelledby="tAjuda">
+  <div class="ajuda">
+    <h2 id="tAjuda">Adicionar atalho na tela inicial</h2>
+    <ol id="passosAjuda"></ol>
+    <button id="btFecharAjuda" type="button">Entendi</button>
+  </div>
+</div>
 
 <script>
 "use strict";
@@ -271,6 +288,31 @@ function desenhar() {
 // ---------- Barra de busca fixa logo abaixo do cabeçalho ----------
 function ajustarTopo() { document.documentElement.style.setProperty("--hdr", document.querySelector("header").offsetHeight + "px"); }
 window.addEventListener("resize", ajustarTopo); window.addEventListener("load", ajustarTopo); ajustarTopo();
+
+// ---------- Botão "Adicionar atalho na tela inicial" ----------
+// Android (Chrome, Edge, Samsung Internet): abre a instalação nativa. iPhone e outros: mostra o passo a passo.
+let pedidoInstalacao = null;
+const instalado = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const ehIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+function mostrarBotaoInstalar() { $("btInstalar").classList.toggle("oculto", instalado()); }
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); pedidoInstalacao = e; mostrarBotaoInstalar(); });
+window.addEventListener("appinstalled", () => { pedidoInstalacao = null; $("btInstalar").classList.add("oculto"); });
+$("btInstalar").addEventListener("click", async () => {
+  if (pedidoInstalacao) {
+    pedidoInstalacao.prompt();
+    const r = await pedidoInstalacao.userChoice; pedidoInstalacao = null;
+    if (r.outcome === "accepted") $("btInstalar").classList.add("oculto");
+    return;
+  }
+  const passos = ehIOS
+    ? ["Abra este link no Safari.", "Toque no botão Compartilhar (quadrado com seta para cima), na barra de baixo.", "Role a lista e toque em \"Adicionar à Tela de Início\".", "Toque em \"Adicionar\". O ícone aparece na tela inicial."]
+    : ["Toque no menu ⋮ do navegador, no canto de cima.", "Toque em \"Adicionar à tela inicial\" ou \"Instalar app\".", "Confirme em \"Adicionar\". O ícone aparece na tela inicial."];
+  const ol = $("passosAjuda"); ol.replaceChildren();
+  for (const t of passos) { const li = document.createElement("li"); li.textContent = t; ol.append(li); }
+  $("ajudaInstalar").classList.remove("oculto");
+});
+$("btFecharAjuda").addEventListener("click", () => $("ajudaInstalar").classList.add("oculto"));
+mostrarBotaoInstalar();
 
 // ---------- Offline (service worker) ----------
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
