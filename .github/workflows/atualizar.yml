@@ -61,5 +61,7 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+      - name: Aguardar o registro do pacote (evita falha intermitente do GitHub)
+        run: sleep 20
       - id: deploy
         uses: actions/deploy-pages@v4
