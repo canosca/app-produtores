@@ -24,20 +24,16 @@ Aplicativo de consulta (somente leitura) para os motoristas localizarem os produ
 | Ativo | Desmarcado = fora do app |
 | Observação | Uso interno, não vai para o app |
 
-## 3. Segredos do repositório (Settings > Secrets and variables > Actions)
+## 3. Acesso ao SharePoint e segredo do repositório
 
-| Nome | Conteúdo |
-| --- | --- |
-| `TENANT_ID` | ID do locatário (Directory/Tenant ID) do Microsoft Entra |
-| `CLIENT_ID` | ID do aplicativo (Application/Client ID) registrado no Entra |
-| `CLIENT_SECRET` | Valor do segredo do cliente (vence em no máximo 24 meses) |
-| `SENHA_FROTA` | Senha que os motoristas digitam no primeiro acesso |
+3.1. A rotina entra no Microsoft Entra **sem senha guardada**: o aplicativo "App Produtores - Leitura" confia no GitHub para este repositório e ambiente `github-pages` (credencial federada). Não há segredo que vença.
+3.2. Único segredo do repositório (Settings > Secrets and variables > Actions): `SENHA_FROTA`, a senha que os motoristas digitam no primeiro acesso.
 
 ## 4. Manutenção
 
 4.1. **Atualizar na hora:** aba Actions > "Atualizar e publicar" > Run workflow.
 4.2. **Trocar a senha da frota** (ex.: desligamento de motorista): altere o segredo `SENHA_FROTA` e execute o item 4.1. Os celulares continuam com a lista antiga até a nova senha ser digitada.
-4.3. **Renovar o segredo do Entra** antes do vencimento: gere um novo segredo no Entra e substitua `CLIENT_SECRET`.
+4.3. **Renomear o repositório ou a conta do GitHub** quebra a credencial federada: ajuste-a no Entra (Registros de aplicativo > App Produtores - Leitura > Certificados e segredos > Credenciais federadas).
 4.4. **Alterar o app:** depois de mudar `index.html`, aumente `VERSAO` em `sw.js`.
 4.5. O GitHub desativa rotinas agendadas após 60 dias sem atividade no repositório. A rotina grava `data/versao.json` uma vez por dia para evitar isso.
 

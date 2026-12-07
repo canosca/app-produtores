@@ -35,9 +35,8 @@ jobs:
 
       - name: Ler o SharePoint e gerar dados criptografados
         env:
-          TENANT_ID: ${{ secrets.TENANT_ID }}
-          CLIENT_ID: ${{ secrets.CLIENT_ID }}
-          CLIENT_SECRET: ${{ secrets.CLIENT_SECRET }}
+          TENANT_ID: 6c8e88c8-74c9-4ef0-9cd1-03bb639633c7   # identificador público do locatário Transcanossa
+          CLIENT_ID: 9f99eca9-dce8-4b49-bb00-e314886c6cf1   # aplicativo "App Produtores - Leitura" (Entra)
           SENHA_FROTA: ${{ secrets.SENHA_FROTA }}
         run: python scripts/gerar_dados.py
 

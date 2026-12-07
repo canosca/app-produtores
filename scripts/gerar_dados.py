@@ -3,13 +3,16 @@ Rotina de atualização do App dos Produtores — Transcanossa.
 
 O que faz:
   1. Obtém um token do Microsoft Entra (aplicativo com permissão Sites.Selected, só leitura do site Central).
+     Sem senha guardada: o GitHub prova a identidade da rotina ao Entra (credencial federada / OIDC).
   2. Lê a lista Cad_Produtores do SharePoint via Microsoft Graph.
   3. Mantém só os produtores com Ativo = Sim e com latitude/longitude válidas.
   4. Criptografa a lista com a senha da frota (PBKDF2-SHA256 + AES-256-GCM).
   5. Grava data/produtores.enc e data/versao.json, somente se algo mudou.
 
-Variáveis de ambiente (cadastradas como segredos no GitHub):
-  TENANT_ID, CLIENT_ID, CLIENT_SECRET, SENHA_FROTA
+Variáveis de ambiente:
+  TENANT_ID, CLIENT_ID  (identificadores públicos, definidos no workflow)
+  SENHA_FROTA           (segredo do repositório)
+  CLIENT_SECRET         (opcional; só se a credencial federada for substituída por segredo)
 Variáveis opcionais: SITE_HOST, SITE_PATH, LISTA
 
 Privacidade: este script nunca imprime nomes de produtores no log (o log do repositório público é visível).
@@ -43,19 +46,28 @@ def obrigatoria(nome):
     return valor
 
 
-def token(tenant, client_id, secret):
-    r = requests.post(
-        f"https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token",
-        data={
-            "client_id": client_id,
-            "client_secret": secret,
-            "scope": "https://graph.microsoft.com/.default",
-            "grant_type": "client_credentials",
-        },
-        timeout=30,
-    )
+def token_github():
+    """Pede ao GitHub um token de identidade da rotina (OIDC), aceito pelo Entra pela credencial federada."""
+    url, bearer = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL"), os.environ.get("ACTIONS_ID_TOKEN_REQUEST_TOKEN")
+    if not url or not bearer:
+        sys.exit("ERRO: token de identidade do GitHub indisponível (permissão id-token: write no workflow).")
+    r = requests.get(url, params={"audience": "api://AzureADTokenExchange"},
+                     headers={"Authorization": f"Bearer {bearer}"}, timeout=30)
+    r.raise_for_status()
+    return r.json()["value"]
+
+
+def token(tenant, client_id, secret=None):
+    dados = {"client_id": client_id, "scope": "https://graph.microsoft.com/.default", "grant_type": "client_credentials"}
+    if secret:
+        dados["client_secret"] = secret
+    else:
+        dados["client_assertion_type"] = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
+        dados["client_assertion"] = token_github()
+    r = requests.post(f"https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token", data=dados, timeout=30)
     if r.status_code != 200:
-        sys.exit(f"ERRO ao obter token ({r.status_code}). Verifique TENANT_ID, CLIENT_ID e se o CLIENT_SECRET venceu.")
+        codigo = r.json().get("error_codes", []) if r.headers.get("content-type", "").startswith("application/json") else []
+        sys.exit(f"ERRO ao obter token do Entra ({r.status_code}, códigos {codigo}). Verifique a credencial federada do aplicativo.")
     return r.json()["access_token"]
 
 
@@ -125,7 +137,7 @@ def criptografar(texto, senha):
 
 def main():
     tenant, cid = obrigatoria("TENANT_ID"), obrigatoria("CLIENT_ID")
-    secret, senha = obrigatoria("CLIENT_SECRET"), obrigatoria("SENHA_FROTA")
+    secret, senha = os.environ.get("CLIENT_SECRET", "").strip(), obrigatoria("SENHA_FROTA")
     agora = datetime.now(FUSO)
 
     itens = ler_lista(token(tenant, cid, secret))
