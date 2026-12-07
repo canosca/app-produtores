@@ -1,0 +1,169 @@
+"""
+Rotina de atualização do App dos Produtores — Transcanossa.
+
+O que faz:
+  1. Obtém um token do Microsoft Entra (aplicativo com permissão Sites.Selected, só leitura do site Central).
+  2. Lê a lista Cad_Produtores do SharePoint via Microsoft Graph.
+  3. Mantém só os produtores com Ativo = Sim e com latitude/longitude válidas.
+  4. Criptografa a lista com a senha da frota (PBKDF2-SHA256 + AES-256-GCM).
+  5. Grava data/produtores.enc e data/versao.json, somente se algo mudou.
+
+Variáveis de ambiente (cadastradas como segredos no GitHub):
+  TENANT_ID, CLIENT_ID, CLIENT_SECRET, SENHA_FROTA
+Variáveis opcionais: SITE_HOST, SITE_PATH, LISTA
+
+Privacidade: este script nunca imprime nomes de produtores no log (o log do repositório público é visível).
+"""
+import base64
+import hashlib
+import hmac
+import json
+import os
+import sys
+from datetime import datetime, timezone, timedelta
+
+import requests
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+from cryptography.hazmat.primitives import hashes
+
+GRAPH = "https://graph.microsoft.com/v1.0"
+SITE_HOST = os.environ.get("SITE_HOST", "transcanossa.sharepoint.com")
+SITE_PATH = os.environ.get("SITE_PATH", "/sites/Central")
+LISTA = os.environ.get("LISTA", "Cad_Produtores")
+ITERACOES = 100000  # equilíbrio entre proteção e velocidade em celulares simples
+PASTA = os.path.join(os.path.dirname(__file__), "..", "data")
+FUSO = timezone(timedelta(hours=-3))  # America/Sao_Paulo (sem horário de verão)
+
+
+def obrigatoria(nome):
+    valor = os.environ.get(nome, "").strip()
+    if not valor:
+        sys.exit(f"ERRO: segredo {nome} não configurado no GitHub.")
+    return valor
+
+
+def token(tenant, client_id, secret):
+    r = requests.post(
+        f"https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token",
+        data={
+            "client_id": client_id,
+            "client_secret": secret,
+            "scope": "https://graph.microsoft.com/.default",
+            "grant_type": "client_credentials",
+        },
+        timeout=30,
+    )
+    if r.status_code != 200:
+        sys.exit(f"ERRO ao obter token ({r.status_code}). Verifique TENANT_ID, CLIENT_ID e se o CLIENT_SECRET venceu.")
+    return r.json()["access_token"]
+
+
+def ler_lista(tk):
+    h = {"Authorization": f"Bearer {tk}"}
+    site = requests.get(f"{GRAPH}/sites/{SITE_HOST}:{SITE_PATH}", headers=h, timeout=30)
+    if site.status_code != 200:
+        sys.exit(f"ERRO ao acessar o site ({site.status_code}). A permissão Sites.Selected foi concedida ao site?")
+    site_id = site.json()["id"]
+    campos = "Title,Codigo,Municipio,Latitude,Longitude,Abate,Leitao,Ativo"
+    url = f"{GRAPH}/sites/{site_id}/lists/{LISTA}/items?$expand=fields($select={campos})&$top=999"
+    itens = []
+    while url:
+        r = requests.get(url, headers=h, timeout=60)
+        if r.status_code != 200:
+            sys.exit(f"ERRO ao ler a lista {LISTA} ({r.status_code}).")
+        j = r.json()
+        itens += [i.get("fields", {}) for i in j.get("value", [])]
+        url = j.get("@odata.nextLink")
+    return itens
+
+
+def coord(v, minimo, maximo):
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        return None
+    if x == 0 or not (minimo <= x <= maximo):
+        return None
+    return round(x, 6)
+
+
+def filtrar(itens):
+    saida, sem_coord, inativos = [], 0, 0
+    for f in itens:
+        if f.get("Ativo") is False:
+            inativos += 1
+            continue
+        lat, lng = coord(f.get("Latitude"), -90, 90), coord(f.get("Longitude"), -180, 180)
+        if lat is None or lng is None:
+            sem_coord += 1
+            continue
+        nome = (f.get("Title") or "").strip()
+        if not nome:
+            continue
+        saida.append({
+            "c": f.get("Codigo") or "",
+            "n": nome,
+            "m": (f.get("Municipio") or "").strip(),
+            "la": lat,
+            "lo": lng,
+            "a": bool(f.get("Abate")),
+            "l": bool(f.get("Leitao")),
+        })
+    saida.sort(key=lambda p: p["n"])
+    return saida, sem_coord, inativos
+
+
+def criptografar(texto, senha):
+    sal, iv = os.urandom(16), os.urandom(12)
+    kdf = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=sal, iterations=ITERACOES)
+    chave = kdf.derive(senha.encode("utf-8"))
+    ct = AESGCM(chave).encrypt(iv, texto.encode("utf-8"), None)
+    b64 = lambda b: base64.b64encode(b).decode()
+    return {"v": 1, "it": ITERACOES, "sal": b64(sal), "iv": b64(iv), "ct": b64(ct)}
+
+
+def main():
+    tenant, cid = obrigatoria("TENANT_ID"), obrigatoria("CLIENT_ID")
+    secret, senha = obrigatoria("CLIENT_SECRET"), obrigatoria("SENHA_FROTA")
+    agora = datetime.now(FUSO)
+
+    itens = ler_lista(token(tenant, cid, secret))
+    produtores, sem_coord, inativos = filtrar(itens)
+    if not produtores:
+        sys.exit("ERRO: nenhum produtor válido. Publicação cancelada para não apagar a lista dos motoristas.")
+
+    conteudo = json.dumps(produtores, ensure_ascii=False, separators=(",", ":"))
+    # Impressão digital do conteúdo + senha: muda se a lista ou a senha mudar, sem revelar o conteúdo.
+    digital = hmac.new(senha.encode(), conteudo.encode(), hashlib.sha256).hexdigest()[:24]
+
+    os.makedirs(PASTA, exist_ok=True)
+    caminho_versao = os.path.join(PASTA, "versao.json")
+    anterior = {}
+    if os.path.exists(caminho_versao):
+        with open(caminho_versao, encoding="utf-8") as fh:
+            anterior = json.load(fh)
+
+    mudou = anterior.get("digital") != digital
+    versao = {
+        "digital": digital,
+        "atualizado": anterior.get("atualizado") if not mudou else agora.isoformat(timespec="minutes"),
+        "verificado": agora.date().isoformat(),
+        "total": len(produtores),
+    }
+
+    if mudou:
+        pacote = criptografar(conteudo, senha)
+        pacote["atualizado"] = versao["atualizado"]
+        with open(os.path.join(PASTA, "produtores.enc"), "w", encoding="utf-8") as fh:
+            json.dump(pacote, fh)
+    # versao.json só é regravado se a lista mudou ou mudou o dia (mantém o repositório ativo, no máximo 1 registro por dia).
+    if mudou or anterior.get("verificado") != versao["verificado"]:
+        with open(caminho_versao, "w", encoding="utf-8") as fh:
+            json.dump(versao, fh, ensure_ascii=False, indent=1)
+
+    print(f"Itens lidos: {len(itens)} | No app: {len(produtores)} | Sem coordenada: {sem_coord} | Inativos: {inativos} | Mudou: {'sim' if mudou else 'não'}")
+
+
+if __name__ == "__main__":
+    main()

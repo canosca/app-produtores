@@ -1,0 +1,66 @@
+name: Atualizar e publicar
+
+on:
+  schedule:
+    - cron: "15 */2 * * *"   # a cada 2 horas (horário UTC; minuto 15 para evitar o pico de filas do GitHub)
+  workflow_dispatch:           # botão "Run workflow" para atualizar na hora
+  push:
+    branches: [main]
+    paths-ignore: ["data/**"]  # alteração de código publica o app; dados são publicados pela própria rotina
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: publicacao
+  cancel-in-progress: false
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependências
+        run: pip install requests==2.32.3 cryptography==44.0.0
+
+      - name: Ler o SharePoint e gerar dados criptografados
+        env:
+          TENANT_ID: ${{ secrets.TENANT_ID }}
+          CLIENT_ID: ${{ secrets.CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.CLIENT_SECRET }}
+          SENHA_FROTA: ${{ secrets.SENHA_FROTA }}
+        run: python scripts/gerar_dados.py
+
+      - name: Registrar dados no repositório (se mudaram)
+        run: |
+          git config user.name "rotina-app-produtores"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/
+          if git diff --cached --quiet; then
+            echo "Sem mudanças."
+          else
+            git commit -m "Atualização automática dos dados"
+            git push
+          fi
+
+      - name: Montar o site
+        run: |
+          mkdir -p _site
+          cp -r index.html sw.js manifest.webmanifest icons data _site/
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4

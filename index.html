@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Produtores">
+<title>Produtores — Transcanossa</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<style>
+:root{--fundo:#E6EAEE;--sup:#FFFFFF;--elev:#F4F6F8;--linha:#CBD3DA;--texto:#1F2A33;--texto2:#5B6B78;--pet:#2E7A87;--petT:#236570;--verm:#ED1C24}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--fundo);color:var(--texto);font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;-webkit-text-size-adjust:100%}
+body{display:flex;flex-direction:column;min-height:100%}
+header{background:var(--sup);border-bottom:3px solid var(--verm);padding:12px 16px;padding-top:calc(12px + env(safe-area-inset-top));display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:2}
+.logo{background:#FFF;padding:4px 8px;border:1px solid var(--linha);border-radius:6px;font-weight:800;font-size:17px;letter-spacing:.5px}
+.logo b{color:#000;font-weight:800}.logo i{color:var(--verm);font-style:normal}
+h1{margin:0;font-size:17px;font-weight:600}
+.oculto{display:none!important}
+.status{padding:8px 16px;font-size:14px;display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--linha)}
+.st-ok{background:#DCEFE2;color:#1E5A37}.st-at{background:#FBEFD0;color:#7A5200}.st-cr{background:#F6DCDC;color:#7A1C21}
+main{flex:1;display:flex;flex-direction:column}
+.topo{padding:12px 16px 8px;display:flex;flex-direction:column;gap:10px}
+label.r{font-size:13px;color:var(--texto2)}
+.busca{display:flex;align-items:center;gap:8px;background:var(--sup);border:1px solid var(--linha);border-radius:10px;padding:0 12px;height:48px}
+.busca input{border:0;outline:none;flex:1;font-size:17px;font-family:inherit;color:var(--texto);background:transparent;min-width:0}
+.chips{display:flex;gap:8px}
+.chip{height:44px;padding:0 18px;border-radius:999px;font-size:15px;font-weight:600;font-family:inherit;cursor:pointer;background:var(--sup);color:var(--petT);border:1px solid var(--linha)}
+.chip[aria-pressed="true"]{background:var(--pet);color:#FFF;border-color:var(--pet)}
+.cont{font-size:13px;color:var(--texto2)}
+#lista{padding:0 16px 24px;display:flex;flex-direction:column;gap:10px;list-style:none;margin:0}
+.card{background:var(--sup);border:1px solid var(--linha);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.card h2{margin:0;font-size:18px;font-weight:700;line-height:1.25;overflow-wrap:anywhere}
+.mun{font-size:14px;color:var(--texto2)}
+.tags{display:flex;gap:6px}
+.tag{font-size:13px;font-weight:600;padding:3px 10px;border-radius:999px}
+.t-ab{background:#E3E9F2;color:#2C4466}.t-le{background:#F3EBDD;color:#6E5530}
+.maps{display:flex;align-items:center;justify-content:center;gap:8px;height:48px;border-radius:10px;background:var(--pet);color:#FFF;font-size:16px;font-weight:600;text-decoration:none}
+.vazio{background:var(--sup);border:1px solid var(--linha);border-radius:12px;padding:20px;text-align:center;color:#4A5763;font-size:15px}
+.acesso{padding:32px 20px;display:flex;flex-direction:column;gap:20px;max-width:480px;width:100%;margin:0 auto}
+.acesso h2{margin:0;font-size:24px}
+.acesso p{margin:0;font-size:16px;line-height:1.45;color:var(--texto2)}
+.caixa{background:var(--sup);border:1px solid var(--linha);border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:14px}
+.caixa input{height:52px;border:1px solid var(--linha);border-radius:10px;padding:0 14px;font-size:18px;font-family:inherit;color:var(--texto);background:var(--elev)}
+.principal{height:52px;border:0;border-radius:10px;background:var(--verm);color:#FFF;font-size:17px;font-weight:700;font-family:inherit;cursor:pointer}
+.principal:disabled{opacity:.6}
+.erro{background:#F6DCDC;color:#7A1C21;border-radius:8px;padding:10px 12px;font-size:14px}
+.dicas{background:var(--elev);border:1px solid var(--linha);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:8px;font-size:14px;line-height:1.45;color:#4A5763}
+.dicas strong{color:var(--texto);font-size:15px}
+.rodape{padding:8px 16px 24px;text-align:center}
+.link{background:none;border:0;color:var(--petT);font-size:14px;font-family:inherit;text-decoration:underline;cursor:pointer;min-height:44px}
+@media (min-width:700px){#lista{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo" aria-label="Transcanossa"><b>TRANS</b><i>CANOSSA</i></div>
+  <h1>Produtores</h1>
+</header>
+
+<!-- Tela 1: primeiro acesso -->
+<section id="telaAcesso" class="acesso oculto" aria-labelledby="tAcesso">
+  <div>
+    <h2 id="tAcesso">Primeiro acesso</h2>
+    <p>Digite a senha da frota. Ela é pedida só uma vez neste celular.</p>
+  </div>
+  <form id="formSenha" class="caixa" autocomplete="off">
+    <label for="senha" style="font-size:15px;font-weight:600">Senha da frota</label>
+    <input id="senha" type="password" placeholder="Senha informada pela empresa" required>
+    <div id="erroSenha" class="erro oculto" role="alert"></div>
+    <button id="btEntrar" class="principal" type="submit">Entrar e baixar a lista</button>
+  </form>
+  <div class="dicas">
+    <strong>Para usar sem internet</strong>
+    <span>1. Entre uma vez com internet para baixar a lista.</span>
+    <span>2. Adicione o app à tela inicial do celular.</span>
+    <span>3. Depois disso, a lista abre mesmo sem sinal.</span>
+  </div>
+</section>
+
+<!-- Tela 2: lista -->
+<main id="telaLista" class="oculto">
+  <div id="status" class="status st-ok" role="status"></div>
+  <div class="topo">
+    <label class="r" for="q">Buscar produtor</label>
+    <div class="busca">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5B6B78" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      <input id="q" type="search" placeholder="Digite parte do nome ou município" autocomplete="off" enterkeyhint="search">
+    </div>
+    <div class="chips" role="group" aria-label="Filtrar por categoria">
+      <button class="chip" type="button" data-cat="todos" aria-pressed="true">Todos</button>
+      <button class="chip" type="button" data-cat="abate" aria-pressed="false">Abate</button>
+      <button class="chip" type="button" data-cat="leitao" aria-pressed="false">Leitão</button>
+    </div>
+    <div id="cont" class="cont"></div>
+  </div>
+  <ul id="lista"></ul>
+  <div class="rodape"><button id="btSair" class="link" type="button">Trocar senha deste celular</button></div>
+</main>
+
+<script>
+"use strict";
+const ARQ_DADOS = "data/produtores.enc";
+const K_SENHA = "prod_senha", K_PACOTE = "prod_pacote", K_CAT = "prod_cat";
+const $ = (id) => document.getElementById(id);
+let produtores = [], categoria = localStorage.getItem(K_CAT) || "todos", atualizadoEm = null;
+
+// ---------- Criptografia (mesmo padrão do scripts/gerar_dados.py) ----------
+const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+async function decifrar(pacote, senha) {
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(senha), "PBKDF2", false, ["deriveKey"]);
+  const chave = await crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt: b64(pacote.sal), iterations: pacote.it, hash: "SHA-256" },
+    base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+  const texto = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(pacote.iv) }, chave, b64(pacote.ct));
+  return JSON.parse(new TextDecoder().decode(texto));
+}
+
+// ---------- Rede ----------
+async function baixarPacote() {
+  const r = await fetch(ARQ_DADOS + "?t=" + Date.now(), { cache: "no-store" });
+  if (!r.ok) throw new Error("http " + r.status);
+  return r.json();
+}
+
+// ---------- Fluxo principal ----------
+async function iniciar() {
+  const senha = localStorage.getItem(K_SENHA);
+  const salvo = localStorage.getItem(K_PACOTE);
+  if (!senha) return mostrarAcesso();
+
+  // 1) Abre na hora com a lista salva (funciona sem internet)
+  if (salvo) {
+    try { aplicar(await decifrar(JSON.parse(salvo), senha), JSON.parse(salvo), false); }
+    catch (e) { /* lista salva ilegível: segue para a rede */ }
+  }
+  // 2) Tenta atualizar pela internet
+  try {
+    const pacote = await baixarPacote();
+    try {
+      const dados = await decifrar(pacote, senha);
+      localStorage.setItem(K_PACOTE, JSON.stringify(pacote));
+      aplicar(dados, pacote, true);
+    } catch (e) {
+      // Senha da frota foi trocada: mantém a lista antiga se houver e pede a nova senha
+      if (produtores.length) status("cr", "◆", "A senha da frota mudou. Toque em \"Trocar senha deste celular\" para atualizar.");
+      else mostrarAcesso("A senha da frota mudou. Digite a nova senha.");
+    }
+  } catch (e) {
+    if (produtores.length) status("at", "▲", "Sem internet. Usando a lista salva de " + dataBR(atualizadoEm));
+    else mostrarAcesso("Sem internet. Conecte-se uma vez para baixar a lista.");
+  }
+}
+
+function aplicar(dados, pacote, online) {
+  produtores = dados.map((p) => ({ ...p, busca: normalizar(p.n + " " + (p.m || "")) }));
+  atualizadoEm = pacote.atualizado;
+  $("telaAcesso").classList.add("oculto");
+  $("telaLista").classList.remove("oculto");
+  if (online) status("ok", "●", "Lista atualizada em " + dataBR(atualizadoEm));
+  else status("at", "▲", "Verificando atualização… Lista salva de " + dataBR(atualizadoEm));
+  desenhar();
+}
+
+function status(tipo, simbolo, texto) {
+  const el = $("status");
+  el.className = "status st-" + tipo;
+  el.innerHTML = "";
+  const s = document.createElement("span"); s.setAttribute("aria-hidden", "true"); s.textContent = simbolo;
+  const t = document.createElement("span"); t.textContent = texto;
+  el.append(s, t);
+}
+
+function mostrarAcesso(msg) {
+  $("telaLista").classList.add("oculto");
+  $("telaAcesso").classList.remove("oculto");
+  const e = $("erroSenha");
+  if (msg) { e.textContent = "◆ " + msg; e.classList.remove("oculto"); } else e.classList.add("oculto");
+}
+
+$("formSenha").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const senha = $("senha").value;
+  const bt = $("btEntrar"); bt.disabled = true; bt.textContent = "Conferindo…";
+  try {
+    const pacote = await baixarPacote();
+    try {
+      const dados = await decifrar(pacote, senha);
+      localStorage.setItem(K_SENHA, senha);
+      localStorage.setItem(K_PACOTE, JSON.stringify(pacote));
+      $("senha").value = "";
+      aplicar(dados, pacote, true);
+    } catch (e) { mostrarAcesso("Senha incorreta. Confira com o escritório."); }
+  } catch (e) { mostrarAcesso("Sem internet. Conecte-se para o primeiro acesso."); }
+  bt.disabled = false; bt.textContent = "Entrar e baixar a lista";
+});
+
+$("btSair").addEventListener("click", () => {
+  localStorage.removeItem(K_SENHA);
+  mostrarAcesso();
+});
+
+// ---------- Lista, busca e filtros ----------
+function normalizar(s) { return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase(); }
+function dataBR(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  const p = (n) => String(n).padStart(2, "0");
+  return p(d.getDate()) + "/" + p(d.getMonth() + 1) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+}
+
+let tempo;
+$("q").addEventListener("input", () => { clearTimeout(tempo); tempo = setTimeout(desenhar, 120); });
+document.querySelectorAll(".chip").forEach((b) => b.addEventListener("click", () => {
+  categoria = b.dataset.cat; localStorage.setItem(K_CAT, categoria); desenhar();
+}));
+
+const ICONE_PIN = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
+
+function desenhar() {
+  document.querySelectorAll(".chip").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.cat === categoria)));
+  const termos = normalizar($("q").value.trim()).split(/\s+/).filter(Boolean);
+  const vis = produtores.filter((p) =>
+    (categoria === "todos" || (categoria === "abate" && p.a) || (categoria === "leitao" && p.l)) &&
+    termos.every((t) => p.busca.includes(t)));
+  $("cont").textContent = vis.length + (vis.length === 1 ? " produtor" : " produtores");
+  const ul = $("lista");
+  const frag = document.createDocumentFragment();
+  for (const p of vis) {
+    const li = document.createElement("li"); li.className = "card";
+    const h = document.createElement("h2"); h.textContent = p.n; li.append(h);
+    if (p.m) { const m = document.createElement("div"); m.className = "mun"; m.textContent = p.m; li.append(m); }
+    const tags = document.createElement("div"); tags.className = "tags";
+    if (p.a) { const t = document.createElement("span"); t.className = "tag t-ab"; t.textContent = "Abate"; tags.append(t); }
+    if (p.l) { const t = document.createElement("span"); t.className = "tag t-le"; t.textContent = "Leitão"; tags.append(t); }
+    li.append(tags);
+    const a = document.createElement("a"); a.className = "maps"; a.target = "_blank"; a.rel = "noopener";
+    a.href = "https://www.google.com/maps/dir/?api=1&destination=" + p.la + "," + p.lo;
+    a.innerHTML = ICONE_PIN; a.append(" Abrir no Maps");
+    a.setAttribute("aria-label", "Abrir no Maps: " + p.n);
+    li.append(a);
+    frag.append(li);
+  }
+  ul.replaceChildren(frag);
+  if (!vis.length) {
+    const li = document.createElement("li"); li.className = "vazio";
+    li.textContent = "○ Nenhum produtor encontrado."; ul.append(li);
+  }
+}
+
+// ---------- Offline (service worker) ----------
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+window.addEventListener("online", iniciar);
+iniciar();
+</script>
+</body>
+</html>
