@@ -14,17 +14,17 @@
 <style>
 :root{--fundo:#E6EAEE;--sup:#FFFFFF;--elev:#F4F6F8;--linha:#CBD3DA;--texto:#1F2A33;--texto2:#5B6B78;--pet:#2E7A87;--petT:#236570;--verm:#ED1C24}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:var(--fundo);color:var(--texto);font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;-webkit-text-size-adjust:100%}
+html{height:100%}
+body{margin:0;background:var(--fundo);color:var(--texto);font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;-webkit-text-size-adjust:100%}
 body{display:flex;flex-direction:column;min-height:100%}
-header{background:var(--sup);border-bottom:3px solid var(--verm);padding:12px 16px;padding-top:calc(12px + env(safe-area-inset-top));display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:2}
-.logo{background:#FFF;padding:4px 8px;border:1px solid var(--linha);border-radius:6px;font-weight:800;font-size:17px;letter-spacing:.5px}
-.logo b{color:#000;font-weight:800}.logo i{color:var(--verm);font-style:normal}
+header{background:var(--sup);border-bottom:3px solid var(--verm);padding:12px 16px;padding-top:calc(12px + env(safe-area-inset-top));display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:3}
+.logo{display:block;height:24px;width:auto;max-width:62vw}
 h1{margin:0;font-size:17px;font-weight:600}
 .oculto{display:none!important}
 .status{padding:8px 16px;font-size:14px;display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--linha)}
 .st-ok{background:#DCEFE2;color:#1E5A37}.st-at{background:#FBEFD0;color:#7A5200}.st-cr{background:#F6DCDC;color:#7A1C21}
 main{flex:1;display:flex;flex-direction:column}
-.topo{padding:12px 16px 8px;display:flex;flex-direction:column;gap:10px}
+.topo{padding:12px 16px 8px;display:flex;flex-direction:column;gap:10px;position:sticky;top:var(--hdr,51px);z-index:2;background:var(--fundo);box-shadow:0 6px 8px -8px rgba(31,42,51,.35)}
 label.r{font-size:13px;color:var(--texto2)}
 .busca{display:flex;align-items:center;gap:8px;background:var(--sup);border:1px solid var(--linha);border-radius:10px;padding:0 12px;height:48px}
 .busca input{border:0;outline:none;flex:1;font-size:17px;font-family:inherit;color:var(--texto);background:transparent;min-width:0}
@@ -58,7 +58,7 @@ label.r{font-size:13px;color:var(--texto2)}
 </head>
 <body>
 <header>
-  <div class="logo" aria-label="Transcanossa"><b>TRANS</b><i>CANOSSA</i></div>
+  <img class="logo" src="icons/logo.png" alt="Transcanossa" width="224" height="24">
   <h1>Produtores</h1>
 </header>
 
@@ -251,6 +251,10 @@ function desenhar() {
     li.textContent = "○ Nenhum produtor encontrado."; ul.append(li);
   }
 }
+
+// ---------- Barra de busca fixa logo abaixo do cabeçalho ----------
+function ajustarTopo() { document.documentElement.style.setProperty("--hdr", document.querySelector("header").offsetHeight + "px"); }
+window.addEventListener("resize", ajustarTopo); window.addEventListener("load", ajustarTopo); ajustarTopo();
 
 // ---------- Offline (service worker) ----------
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

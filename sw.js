@@ -1,7 +1,7 @@
 // Service worker do App dos Produtores: guarda o app no celular para abrir sem internet.
 // Ao alterar index.html, aumente a VERSAO para os celulares baixarem a nova versão.
-const VERSAO = "app-produtores-v1";
-const ARQUIVOS = ["./", "index.html", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-180.png"];
+const VERSAO = "app-produtores-v2";
+const ARQUIVOS = ["./", "index.html", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-180.png", "icons/logo.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSAO).then((c) => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));
