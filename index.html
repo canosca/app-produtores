@@ -128,12 +128,9 @@ label.r{font-size:13px;color:var(--texto2)}
     <label class="r" for="q">Buscar produtor</label>
     <div class="busca">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5B6B78" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-      <input id="q" type="search" placeholder="Nome ou município" autocomplete="off" enterkeyhint="search">
+      <input id="q" type="search" placeholder="Nome do produtor" autocomplete="off" enterkeyhint="search">
     </div>
-    <div class="chips" role="group" aria-label="Filtrar por categoria">
-      <button class="chip" type="button" data-cat="todos" aria-pressed="true">Todos</button>
-      <button class="chip" type="button" data-cat="abate" aria-pressed="false">Abate</button>
-      <button class="chip" type="button" data-cat="leitao" aria-pressed="false">Leitão</button>
+    <div class="chips">
       <button id="nav" class="nav" type="button" role="switch" aria-checked="false" aria-label="Aplicativo de rota: desligado = Maps, ligado = Waze">
         <span class="op-maps">Maps</span><span class="op-waze">Waze</span>
       </button>
@@ -155,9 +152,9 @@ label.r{font-size:13px;color:var(--texto2)}
 <script>
 "use strict";
 const ARQ_DADOS = "data/produtores.enc", ARQ_PROG = "data/programacao.enc";
-const K_SENHA = "prod_senha", K_PACOTE = "prod_pacote", K_CAT = "prod_cat", K_NAV = "prod_nav", K_PROG = "prod_prog", K_ABA = "prod_aba";
+const K_SENHA = "prod_senha", K_PACOTE = "prod_pacote", K_NAV = "prod_nav", K_PROG = "prod_prog", K_ABA = "prod_aba";
 const $ = (id) => document.getElementById(id);
-let produtores = [], categoria = localStorage.getItem(K_CAT) || "todos", atualizadoEm = null;
+let produtores = [], atualizadoEm = null;
 let programacao = null, abaProg = localStorage.getItem(K_ABA) === "leitao" ? "leitao" : "abate";
 let navegador = localStorage.getItem(K_NAV) === "waze" ? "waze" : "maps"; // padrão: Google Maps
 
@@ -226,7 +223,7 @@ async function iniciar() {
 }
 
 function aplicar(dados, pacote, online) {
-  produtores = dados.map((p) => ({ ...p, busca: normalizar(p.n + " " + (p.m || "")) }));
+  produtores = dados.map((p) => ({ ...p, busca: normalizar(p.n) }));
   atualizadoEm = pacote.atualizado;
   $("telaAcesso").classList.add("oculto");
   $("telaLista").classList.remove("oculto");
@@ -288,9 +285,6 @@ $("q").addEventListener("input", () => { clearTimeout(tempo); tempo = setTimeout
 $("nav").addEventListener("click", () => {
   navegador = navegador === "maps" ? "waze" : "maps"; localStorage.setItem(K_NAV, navegador); desenhar();
 });
-document.querySelectorAll(".chip").forEach((b) => b.addEventListener("click", () => {
-  categoria = b.dataset.cat; localStorage.setItem(K_CAT, categoria); desenhar();
-}));
 
 const ICONE_PIN = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
 
@@ -399,15 +393,12 @@ document.querySelectorAll(".aba").forEach((b) => b.addEventListener("click", () 
 document.addEventListener("visibilitychange", () => { if (!document.hidden && produtores.length) desenhar(); });
 
 function desenhar() {
-  document.querySelectorAll(".chip").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.cat === categoria)));
   $("nav").setAttribute("aria-checked", String(navegador === "waze"));
   const nomeApp = navegador === "waze" ? "Waze" : "Maps";
   desenharProgramacao(nomeApp);
   const doDia = codigosHoje();
   const termos = normalizar($("q").value.trim()).split(/\s+/).filter(Boolean);
-  const vis = produtores.filter((p) =>
-    (categoria === "todos" || (categoria === "abate" && p.a) || (categoria === "leitao" && p.l)) &&
-    termos.every((t) => p.busca.includes(t)));
+  const vis = produtores.filter((p) => termos.every((t) => p.busca.includes(t)));
   $("cont").textContent = vis.length + (vis.length === 1 ? " produtor" : " produtores");
   const ul = $("lista");
   const frag = document.createDocumentFragment();
