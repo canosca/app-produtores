@@ -37,6 +37,13 @@ Aplicativo de consulta (somente leitura) para os motoristas localizarem os produ
 4.4. **Alterar o app:** depois de mudar `index.html`, aumente `VERSAO` em `sw.js`.
 4.5. O GitHub desativa rotinas agendadas após 60 dias sem atividade no repositório. A rotina grava `data/versao.json` uma vez por dia para evitar isso.
 
+## 5. Segurança e privacidade (LGPD)
+
+5.1. O código é público; os dados dos produtores só existem criptografados.
+5.2. O log da rotina mostra apenas contagens, nunca nomes.
+5.3. Quem tiver a senha da frota consegue ler a lista. Por isso a senha deve ser trocada quando alguém deixar a empresa.
+5.4. O aplicativo Entra só lê o site Central (Sites.Selected), sem acesso aos demais sites.
+
 ## 6. Programação do dia (destaque no app)
 
 6.1. **Envio:** o administrativo seleciona no Excel a área do dia (com o cabeçalho e a coluna de data), imprime a seleção em *Microsoft Print to PDF* e salva o PDF na biblioteca **Programacao_App** do site Central:
@@ -48,10 +55,3 @@ Aplicativo de consulta (somente leitura) para os motoristas localizarem os produ
 6.5. **Recusas:** arquivo que não é PDF, PDF sem texto (foto) ou sem o cabeçalho esperado é recusado; o app mostra um aviso na aba correspondente.
 6.6. **Situações dos nomes:** casado (botão de rota), "mais de um cadastro" (mostra todos os candidatos), "não encontrado no cadastro" (só texto) e não produtores (UPL, UPD, URL, frigoríficos, RODOPORK), exibidos só como texto.
 6.7. **Teste local:** `python scripts/gerar_programacao.py --teste abate.pdf leitao.pdf --cadastro cadastro.json --hoje 2026-12-08 --saida saida.json`.
-
-## 5. Segurança e privacidade (LGPD)
-
-5.1. O código é público; os dados dos produtores só existem criptografados.
-5.2. O log da rotina mostra apenas contagens, nunca nomes.
-5.3. Quem tiver a senha da frota consegue ler a lista. Por isso a senha deve ser trocada quando alguém deixar a empresa.
-5.4. O aplicativo Entra só lê o site Central (Sites.Selected), sem acesso aos demais sites.
