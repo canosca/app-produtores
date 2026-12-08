@@ -4,8 +4,8 @@ on:
   schedule:
     - cron: "15 */2 * * *"   # a cada 2 horas (horário UTC; minuto 15 para evitar o pico de filas do GitHub)
   workflow_dispatch:           # botão "Run workflow" para atualizar na hora
-  repository_dispatch:         # aviso do Power Automate quando a lista Cad_Produtores muda
-    types: [lista-alterada]
+  repository_dispatch:         # avisos do Power Automate
+    types: [lista-alterada, programacao-enviada]   # lista Cad_Produtores mudou | PDF novo na biblioteca Programacao_App
   push:
     branches: [main]
     paths-ignore: ["data/**"]  # alteração de código publica o app; dados são publicados pela própria rotina
@@ -33,7 +33,7 @@ jobs:
           python-version: "3.12"
 
       - name: Instalar dependências
-        run: pip install requests==2.32.3 cryptography==44.0.0
+        run: pip install requests==2.32.3 cryptography==44.0.0 pdfplumber==0.11.10
 
       - name: Ler o SharePoint e gerar dados criptografados
         env:
@@ -41,6 +41,14 @@ jobs:
           CLIENT_ID: 9f99eca9-dce8-4b49-bb00-e314886c6cf1   # aplicativo "App Produtores - Leitura" (Entra)
           SENHA_FROTA: ${{ secrets.SENHA_FROTA }}
         run: python scripts/gerar_dados.py
+
+      - name: Ler a programação do dia (PDFs de abate e leitão) e gerar o destaque
+        continue-on-error: true    # uma falha aqui não impede a publicação da lista de produtores
+        env:
+          TENANT_ID: 6c8e88c8-74c9-4ef0-9cd1-03bb639633c7
+          CLIENT_ID: 9f99eca9-dce8-4b49-bb00-e314886c6cf1
+          SENHA_FROTA: ${{ secrets.SENHA_FROTA }}
+        run: python scripts/gerar_programacao.py
 
       - name: Registrar dados no repositório (se mudaram)
         run: |
