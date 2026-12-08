@@ -43,3 +43,16 @@ Aplicativo de consulta (somente leitura) para os motoristas localizarem os produ
 5.2. O log da rotina mostra apenas contagens, nunca nomes.
 5.3. Quem tiver a senha da frota consegue ler a lista. Por isso a senha deve ser trocada quando alguém deixar a empresa.
 5.4. O aplicativo Entra só lê o site Central (Sites.Selected), sem acesso aos demais sites.
+
+## 6. Programação do dia (destaque no app)
+
+6.1. **Envio:** o administrativo seleciona no Excel a área do dia (com o cabeçalho e a coluna de data), imprime a seleção em *Microsoft Print to PDF* e salva o PDF na biblioteca **Programacao_App** do site Central:
+  6.1.1. pasta **Abate**: colunas lidas `DATA` e `PRODUTOR`;
+  6.1.2. pasta **Leitao**: colunas lidas `Data`, `Origem` e `Destino` (sem `Data`, vale a data do envio).
+6.2. **Aviso:** um fluxo do Power Automate ("Quando um arquivo é criado") envia o evento `programacao-enviada` ao GitHub e a rotina roda na hora. A rotina de 2 em 2 horas também confere a pasta.
+6.3. **Leitura:** `scripts/gerar_programacao.py` usa o PDF mais recente de cada pasta, casa os nomes com a lista do app (nome igual, depois semelhança acima de 90%, sempre priorizando a categoria) e grava `data/programacao.enc`, criptografado com a senha da frota. Motorista, placa, GTA, lote e tipo não são lidos.
+6.4. **No app:** bloco "Programação" no topo (abas Abate e Leitão) e marca "Programado hoje" na lista. Cada dia some sozinho depois das 23h59, pelo relógio do celular, mesmo sem internet.
+6.5. **Recusas:** arquivo que não é PDF, PDF sem texto (foto) ou sem o cabeçalho esperado é recusado; o app mostra um aviso na aba correspondente.
+6.6. **Situações dos nomes:** casado (botão de rota), "mais de um cadastro" (mostra todos os candidatos), "não encontrado no cadastro" (só texto) e não produtores (UPL, UPD, URL, frigoríficos, RODOPORK), exibidos só como texto.
+6.7. **Correção manual:** lista **Programacao_Manual** do site Central (colunas Data, Tipo = Abate/Leitão, Produtor = consulta ao Cad_Produtores, Ação = Destacar/Retirar). Destacar inclui o produtor no dia ("★ Incluído pelo escritório"); Retirar tira o destaque dele naquele dia, mesmo que esteja no PDF. Um fluxo do Power Automate na lista envia o mesmo evento `programacao-enviada`.
+6.8. **Teste local:** `python scripts/gerar_programacao.py --teste abate.pdf leitao.pdf --cadastro cadastro.json --hoje 2026-12-08 --saida saida.json [--manual manual.json]`.

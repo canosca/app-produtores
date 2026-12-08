@@ -63,6 +63,23 @@ label.r{font-size:13px;color:var(--texto2)}
 .dicas strong{color:var(--texto);font-size:15px}
 .rodape{padding:8px 16px 24px;text-align:center}
 .link{background:none;border:0;color:var(--petT);font-size:14px;font-family:inherit;text-decoration:underline;cursor:pointer;min-height:44px}
+.prog{margin:12px 16px 0;background:var(--sup);border:1px solid var(--linha);border-left:5px solid #E08A00;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.prog-cab{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.prog-cab h2{margin:0;font-size:17px;flex:1;min-width:120px}
+.aba{height:40px;padding:0 12px;border-radius:999px;font-size:14px;font-weight:600;font-family:inherit;cursor:pointer;background:var(--sup);color:#7A5200;border:1px solid #E5C98F}
+.aba[aria-pressed="true"]{background:#E08A00;color:#FFF;border-color:#E08A00}
+.dia-tit{font-size:14px;font-weight:700;color:#7A5200;margin-top:2px}
+.prog-lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.prog-item{background:#FFF8EC;border:1px solid #F0DDB5;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.prog-linha{display:flex;align-items:center;gap:8px}
+.prog-nome{flex:1;min-width:0;font-size:16px;font-weight:600;overflow-wrap:anywhere}
+.prog-rot{font-size:12px;font-weight:700;color:#7A5200;text-transform:uppercase;letter-spacing:.03em}
+.prog-obs{font-size:13px;color:var(--texto2)}
+.prog-fora{color:var(--texto2);font-weight:500}
+.mini{flex:none;display:flex;align-items:center;justify-content:center;gap:6px;height:44px;padding:0 12px;border-radius:10px;background:var(--pet);color:#FFF;font-size:14px;font-weight:600;text-decoration:none}
+.aviso{background:#FBEFD0;color:#7A5200;border-radius:8px;padding:8px 10px;font-size:14px}
+.card.dia{border-left:5px solid #E08A00}
+.t-dia{background:#FBEFD0;color:#7A5200}
 @media (min-width:700px){#lista{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
@@ -99,6 +116,14 @@ label.r{font-size:13px;color:var(--texto2)}
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M12 8v6M9 11h6"/></svg>
     Adicionar atalho na tela inicial
   </button>
+  <section id="prog" class="prog oculto" aria-labelledby="tProg">
+    <div class="prog-cab">
+      <h2 id="tProg">Programação</h2>
+      <button class="aba" type="button" data-tipo="abate" aria-pressed="true">Abate</button>
+      <button class="aba" type="button" data-tipo="leitao" aria-pressed="false">Leitão</button>
+    </div>
+    <div id="progCorpo"></div>
+  </section>
   <div class="topo">
     <label class="r" for="q">Buscar produtor</label>
     <div class="busca">
@@ -129,10 +154,11 @@ label.r{font-size:13px;color:var(--texto2)}
 
 <script>
 "use strict";
-const ARQ_DADOS = "data/produtores.enc";
-const K_SENHA = "prod_senha", K_PACOTE = "prod_pacote", K_CAT = "prod_cat", K_NAV = "prod_nav";
+const ARQ_DADOS = "data/produtores.enc", ARQ_PROG = "data/programacao.enc";
+const K_SENHA = "prod_senha", K_PACOTE = "prod_pacote", K_CAT = "prod_cat", K_NAV = "prod_nav", K_PROG = "prod_prog", K_ABA = "prod_aba";
 const $ = (id) => document.getElementById(id);
 let produtores = [], categoria = localStorage.getItem(K_CAT) || "todos", atualizadoEm = null;
+let programacao = null, abaProg = localStorage.getItem(K_ABA) === "leitao" ? "leitao" : "abate";
 let navegador = localStorage.getItem(K_NAV) === "waze" ? "waze" : "maps"; // padrão: Google Maps
 
 // ---------- Criptografia (mesmo padrão do scripts/gerar_dados.py) ----------
@@ -153,6 +179,22 @@ async function baixarPacote() {
   return r.json();
 }
 
+// Programação do dia: arquivo opcional; sem ele (ou sem internet) vale a última cópia salva.
+async function atualizarProgramacao(senha) {
+  const salva = localStorage.getItem(K_PROG);
+  if (salva && !programacao) { try { programacao = await decifrar(JSON.parse(salva), senha); } catch (e) { /* ignora */ } }
+  try {
+    const r = await fetch(ARQ_PROG + "?t=" + Date.now(), { cache: "no-store" });
+    if (r.status === 404) { programacao = null; localStorage.removeItem(K_PROG); }
+    else if (r.ok) {
+      const pacote = await r.json();
+      programacao = await decifrar(pacote, senha);
+      localStorage.setItem(K_PROG, JSON.stringify(pacote));
+    }
+  } catch (e) { /* sem internet: mantém a cópia salva */ }
+  if (produtores.length) desenhar();
+}
+
 // ---------- Fluxo principal ----------
 async function iniciar() {
   const senha = localStorage.getItem(K_SENHA);
@@ -164,7 +206,8 @@ async function iniciar() {
     try { aplicar(await decifrar(JSON.parse(salvo), senha), JSON.parse(salvo), false); }
     catch (e) { /* lista salva ilegível: segue para a rede */ }
   }
-  // 2) Tenta atualizar pela internet
+  // 2) Tenta atualizar pela internet (lista e programação do dia)
+  atualizarProgramacao(senha);
   try {
     const pacote = await baixarPacote();
     try {
@@ -220,13 +263,14 @@ $("formSenha").addEventListener("submit", async (ev) => {
       localStorage.setItem(K_PACOTE, JSON.stringify(pacote));
       $("senha").value = "";
       aplicar(dados, pacote, true);
+      atualizarProgramacao(senha);
     } catch (e) { mostrarAcesso("Senha incorreta. Confira com o escritório."); }
   } catch (e) { mostrarAcesso("Sem internet. Conecte-se para o primeiro acesso."); }
   bt.disabled = false; bt.textContent = "Entrar e baixar a lista";
 });
 
 $("btSair").addEventListener("click", () => {
-  localStorage.removeItem(K_SENHA);
+  localStorage.removeItem(K_SENHA); localStorage.removeItem(K_PROG); programacao = null;
   mostrarAcesso();
 });
 
@@ -250,10 +294,116 @@ document.querySelectorAll(".chip").forEach((b) => b.addEventListener("click", ()
 
 const ICONE_PIN = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
 
+function urlRota(p) {
+  return navegador === "waze"
+    ? "https://waze.com/ul?ll=" + p.la + "," + p.lo + "&navigate=yes"
+    : "https://www.google.com/maps/dir/?api=1&destination=" + p.la + "," + p.lo;
+}
+function hojeISO(desloc) {
+  const d = new Date(); d.setDate(d.getDate() + (desloc || 0));
+  const p = (n) => String(n).padStart(2, "0");
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+}
+const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+function tituloDia(iso) {
+  const [a, m, d] = iso.split("-").map(Number);
+  const rot = SEMANA[new Date(a, m - 1, d).getDay()] + " " + String(d).padStart(2, "0") + "/" + String(m).padStart(2, "0");
+  if (iso === hojeISO()) return "Hoje — " + rot;
+  if (iso === hojeISO(1)) return "Amanhã — " + rot;
+  return rot;
+}
+// Dias ainda válidos (hoje em diante, pelo relógio do celular): o destaque expira sozinho, mesmo sem internet.
+function diasValidos(tipo) {
+  if (!programacao || !programacao[tipo]) return [];
+  const hoje = hojeISO();
+  return programacao[tipo].filter((d) => d.d >= hoje);
+}
+function codigosHoje() {
+  const cods = new Set(), hoje = hojeISO();
+  for (const tipo of ["abate", "leitao"]) for (const dia of diasValidos(tipo)) {
+    if (dia.d !== hoje) continue;
+    const nomes = dia.itens || dia.pares.flatMap((p) => [p.o, p.d]);
+    for (const n of nomes) for (const c of (n.c || [])) cods.add(c);
+  }
+  return cods;
+}
+// Uma linha da programação: nome + botão de rota (quando o produtor está no app).
+function linhaNome(n, rotulo, porCodigo, nomeApp) {
+  const frag = document.createDocumentFragment();
+  const cands = (n.c || []).map((c) => porCodigo.get(c)).filter(Boolean);
+  const lista = cands.length ? cands : [null];
+  for (const p of lista) {
+    const ln = document.createElement("div"); ln.className = "prog-linha";
+    const caixa = document.createElement("div"); caixa.className = "prog-nome";
+    if (rotulo) { const r = document.createElement("div"); r.className = "prog-rot"; r.textContent = rotulo; caixa.append(r); }
+    const t = document.createElement("div"); t.textContent = p ? p.n : n.n;
+    if (!p) t.className = "prog-fora";
+    caixa.append(t);
+    if (!p && n.s === "nao") { const o = document.createElement("div"); o.className = "prog-obs"; o.textContent = "Não encontrado no cadastro"; caixa.append(o); }
+    if (n.s === "retirado") { const o = document.createElement("div"); o.className = "prog-obs"; o.textContent = "Retirado da programação pelo escritório"; caixa.append(o); }
+    if (n.m) { const o = document.createElement("div"); o.className = "prog-obs"; o.textContent = "★ Incluído pelo escritório"; caixa.append(o); }
+    if (p && n.s === "verificar") { const o = document.createElement("div"); o.className = "prog-obs"; o.textContent = "▲ Mais de um cadastro com este nome: confira o local"; caixa.append(o); }
+    ln.append(caixa);
+    if (p) {
+      const a = document.createElement("a"); a.className = "mini"; a.target = "_blank"; a.rel = "noopener"; a.href = urlRota(p);
+      a.innerHTML = ICONE_PIN; a.append(" " + nomeApp); a.setAttribute("aria-label", "Abrir no " + nomeApp + ": " + p.n);
+      ln.append(a);
+    }
+    frag.append(ln);
+  }
+  return frag;
+}
+function desenharProgramacao(nomeApp) {
+  const sec = $("prog"), corpo = $("progCorpo");
+  const temAbate = diasValidos("abate").length, temLeitao = diasValidos("leitao").length;
+  const erros = (programacao && programacao.erros) || {};
+  const busca = $("q").value.trim();
+  if (busca || !(temAbate || temLeitao || erros.abate || erros.leitao)) { sec.classList.add("oculto"); return; }
+  sec.classList.remove("oculto");
+  if (abaProg === "abate" && !temAbate && !erros.abate && temLeitao) abaProg = "leitao";
+  if (abaProg === "leitao" && !temLeitao && !erros.leitao && temAbate) abaProg = "abate";
+  document.querySelectorAll(".aba").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tipo === abaProg)));
+  const porCodigo = new Map(produtores.map((p) => [p.c, p]));
+  const frag = document.createDocumentFragment();
+  if (erros[abaProg]) { const e = document.createElement("div"); e.className = "aviso"; e.textContent = "▲ " + erros[abaProg]; frag.append(e); }
+  const dias = diasValidos(abaProg);
+  if (!dias.length && !erros[abaProg]) {
+    const v = document.createElement("div"); v.className = "prog-obs"; v.textContent = "Sem programação de " + (abaProg === "abate" ? "abate" : "leitão") + " para hoje."; frag.append(v);
+  }
+  for (const dia of dias) {
+    const tit = document.createElement("div"); tit.className = "dia-tit"; tit.textContent = tituloDia(dia.d); frag.append(tit);
+    const ul = document.createElement("ul"); ul.className = "prog-lista";
+    if (abaProg === "abate") {
+      for (const it of dia.itens) {
+        const li = document.createElement("li"); li.className = "prog-item";
+        li.append(linhaNome(it, "", porCodigo, nomeApp));
+        if (it.q) { const q = document.createElement("div"); q.className = "prog-obs"; q.textContent = it.q + (it.q === 1 ? " carga" : " cargas"); li.append(q); }
+        ul.append(li);
+      }
+    } else {
+      for (const par of dia.pares) {
+        const li = document.createElement("li"); li.className = "prog-item";
+        if (par.m) li.append(linhaNome(par.o, "", porCodigo, nomeApp));
+        else li.append(linhaNome(par.o, "Origem", porCodigo, nomeApp), linhaNome(par.d, "Destino", porCodigo, nomeApp));
+        if (par.q > 1) { const q = document.createElement("div"); q.className = "prog-obs"; q.textContent = par.q + " cargas"; li.append(q); }
+        ul.append(li);
+      }
+    }
+    frag.append(ul);
+  }
+  corpo.replaceChildren(frag);
+}
+document.querySelectorAll(".aba").forEach((b) => b.addEventListener("click", () => {
+  abaProg = b.dataset.tipo; localStorage.setItem(K_ABA, abaProg); desenhar();
+}));
+document.addEventListener("visibilitychange", () => { if (!document.hidden && produtores.length) desenhar(); });
+
 function desenhar() {
   document.querySelectorAll(".chip").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.cat === categoria)));
   $("nav").setAttribute("aria-checked", String(navegador === "waze"));
   const nomeApp = navegador === "waze" ? "Waze" : "Maps";
+  desenharProgramacao(nomeApp);
+  const doDia = codigosHoje();
   const termos = normalizar($("q").value.trim()).split(/\s+/).filter(Boolean);
   const vis = produtores.filter((p) =>
     (categoria === "todos" || (categoria === "abate" && p.a) || (categoria === "leitao" && p.l)) &&
@@ -262,17 +412,16 @@ function desenhar() {
   const ul = $("lista");
   const frag = document.createDocumentFragment();
   for (const p of vis) {
-    const li = document.createElement("li"); li.className = "card";
+    const li = document.createElement("li"); li.className = doDia.has(p.c) ? "card dia" : "card";
     const h = document.createElement("h2"); h.textContent = p.n; li.append(h);
     if (p.m) { const m = document.createElement("div"); m.className = "mun"; m.textContent = p.m; li.append(m); }
     const tags = document.createElement("div"); tags.className = "tags";
     if (p.a) { const t = document.createElement("span"); t.className = "tag t-ab"; t.textContent = "Abate"; tags.append(t); }
     if (p.l) { const t = document.createElement("span"); t.className = "tag t-le"; t.textContent = "Leitão"; tags.append(t); }
+    if (doDia.has(p.c)) { const t = document.createElement("span"); t.className = "tag t-dia"; t.textContent = "Programado hoje"; tags.append(t); }
     li.append(tags);
     const a = document.createElement("a"); a.className = "maps"; a.target = "_blank"; a.rel = "noopener";
-    a.href = navegador === "waze"
-      ? "https://waze.com/ul?ll=" + p.la + "," + p.lo + "&navigate=yes"
-      : "https://www.google.com/maps/dir/?api=1&destination=" + p.la + "," + p.lo;
+    a.href = urlRota(p);
     a.innerHTML = ICONE_PIN; a.append(" Abrir no " + nomeApp);
     a.setAttribute("aria-label", "Abrir no " + nomeApp + ": " + p.n);
     li.append(a);
