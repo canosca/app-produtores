@@ -54,4 +54,5 @@ Aplicativo de consulta (somente leitura) para os motoristas localizarem os produ
 6.4. **No app:** bloco "Programação" no topo (abas Abate e Leitão) e marca "Programado hoje" na lista. Cada dia some sozinho depois das 23h59, pelo relógio do celular, mesmo sem internet.
 6.5. **Recusas:** arquivo que não é PDF, PDF sem texto (foto) ou sem o cabeçalho esperado é recusado; o app mostra um aviso na aba correspondente.
 6.6. **Situações dos nomes:** casado (botão de rota), "mais de um cadastro" (mostra todos os candidatos), "não encontrado no cadastro" (só texto) e não produtores (UPL, UPD, URL, frigoríficos, RODOPORK), exibidos só como texto.
-6.7. **Teste local:** `python scripts/gerar_programacao.py --teste abate.pdf leitao.pdf --cadastro cadastro.json --hoje 2026-12-08 --saida saida.json`.
+6.7. **Correção manual:** lista **Programacao_Manual** do site Central (colunas Data, Tipo = Abate/Leitão, Produtor = consulta ao Cad_Produtores, Ação = Destacar/Retirar). Destacar inclui o produtor no dia ("★ Incluído pelo escritório"); Retirar tira o destaque dele naquele dia, mesmo que esteja no PDF. Um fluxo do Power Automate na lista envia o mesmo evento `programacao-enviada`.
+6.8. **Teste local:** `python scripts/gerar_programacao.py --teste abate.pdf leitao.pdf --cadastro cadastro.json --hoje 2026-12-08 --saida saida.json [--manual manual.json]`.

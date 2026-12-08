@@ -10,7 +10,8 @@ O que faz:
        Leitão -> Data, Origem e Destino
      Motorista, placa, GTA, lote e tipo não são lidos.
   3. Casa cada nome com os produtores do app (lista Cad_Produtores, mesmas regras do gerar_dados.py).
-  4. Mantém só os dias de hoje em diante e grava data/programacao.enc, criptografado com a senha da frota.
+  4. Aplica as correções manuais da lista "Programacao_Manual" (Destacar ou Retirar um produtor em um dia).
+  5. Mantém só os dias de hoje em diante e grava data/programacao.enc, criptografado com a senha da frota.
 
 Regras de segurança:
   - Arquivo que não é PDF, PDF sem texto ou sem o cabeçalho esperado: é recusado e o destaque daquele tipo
@@ -39,6 +40,8 @@ sys.path.insert(0, os.path.dirname(__file__))
 from gerar_dados import FUSO, GRAPH, PASTA, SITE_HOST, SITE_PATH, criptografar, filtrar, ler_lista, obrigatoria, token  # noqa: E402
 
 BIBLIOTECA = os.environ.get("BIBLIOTECA", "Programacao_App")
+LISTA_MANUAL = os.environ.get("LISTA_MANUAL", "Programacao_Manual")
+LISTA_CADASTRO = os.environ.get("LISTA", "Cad_Produtores")
 PASTAS = {"abate": "Abate", "leitao": "Leitao"}
 TAMANHO_MAX = 10 * 1024 * 1024  # 10 MB
 SEMELHANCA_MIN = 0.90
@@ -198,13 +201,89 @@ def resumo(tipo, dias):
     return f"{tipo}: {len(dias)} dia(s) | casados {cont['ok']} | verificar {cont['verificar']} | não encontrados {cont['nao']} | não produtores {cont['fora']}"
 
 
+# ---------------------------------------------------------------- correções manuais
+def aplicar_manual(prog, manuais, produtores, hoje):
+    """manuais: [{'d': date, 'tipo': 'abate'|'leitao', 'c': código, 'n': nome, 'acao': 'destacar'|'retirar'}].
+    Destacar inclui o produtor no dia (se ainda não estiver). Retirar tira o destaque do produtor naquele dia."""
+    no_app = {p["c"] for p in produtores}
+    for m in sorted(manuais, key=lambda x: x["acao"] != "destacar"):  # inclusões primeiro, retiradas por último
+        if m["d"] < hoje or not m["c"]:
+            continue
+        iso = m["d"].isoformat()
+        dias = prog[m["tipo"]]
+        dia = next((x for x in dias if x["d"] == iso), None)
+        if m["acao"] == "retirar":
+            if not dia:
+                continue
+            if m["tipo"] == "abate":
+                dia["itens"] = [i for i in dia["itens"] if m["c"] not in i.get("c", [])]
+            else:
+                # No leitão, só aquele lado perde o destaque; a linha some se nenhum lado ficar com produtor.
+                for par in dia["pares"]:
+                    for lado in ("o", "d"):
+                        if m["c"] in par[lado].get("c", []):
+                            par[lado] = {"n": par[lado]["n"], "s": "retirado"}
+                dia["pares"] = [p for p in dia["pares"] if p["o"].get("c") or p["d"].get("c")]
+            continue
+        if not dia:
+            dia = {"d": iso, "itens": []} if m["tipo"] == "abate" else {"d": iso, "pares": []}
+            dias.append(dia)
+        nomes = dia.get("itens") or [x for p in dia.get("pares", []) for x in (p["o"], p["d"])]
+        if any(m["c"] in n.get("c", []) for n in nomes):
+            continue
+        item = {"n": m["n"], "s": "ok" if m["c"] in no_app else "nao", "c": [m["c"]], "m": 1}
+        if m["tipo"] == "abate":
+            dia["itens"].append(dict(item, q=0))
+        else:
+            dia["pares"].append({"o": item, "d": {"n": "", "s": "vazio"}, "q": 0, "m": 1})
+    for tipo in ("abate", "leitao"):
+        prog[tipo] = sorted([d for d in prog[tipo] if d.get("itens") or d.get("pares")], key=lambda d: d["d"])
+
+
+def ler_manual(tk, site_id):
+    """Lê a lista Programacao_Manual. Devolve None se a lista não existe."""
+    h = {"Authorization": f"Bearer {tk}"}
+    cad, url = {}, f"{GRAPH}/sites/{site_id}/lists/{LISTA_CADASTRO}/items?$expand=fields($select=Title,Codigo)&$top=999"
+    while url:
+        r = requests.get(url, headers=h, timeout=60)
+        r.raise_for_status()
+        j = r.json()
+        for i in j.get("value", []):
+            f = i.get("fields", {})
+            cad[str(i["id"])] = (f.get("Codigo") or "", (f.get("Title") or "").strip())
+        url = j.get("@odata.nextLink")
+    url = f"{GRAPH}/sites/{site_id}/lists/{LISTA_MANUAL}/items?$expand=fields($select=Data,Tipo,ProdutorLookupId,Acao)&$top=999"
+    saida = []
+    while url:
+        r = requests.get(url, headers=h, timeout=60)
+        if r.status_code == 404:
+            return None
+        r.raise_for_status()
+        j = r.json()
+        for i in j.get("value", []):
+            f = i.get("fields", {})
+            if not f.get("Data") or not f.get("ProdutorLookupId"):
+                continue
+            d = datetime.fromisoformat(f["Data"].replace("Z", "+00:00")).astimezone(FUSO).date()
+            codigo, nome = cad.get(str(f["ProdutorLookupId"]), ("", ""))
+            tipo = "leitao" if normalizar(f.get("Tipo")).startswith("LEIT") else "abate"
+            acao = "retirar" if normalizar(f.get("Acao")).startswith("RETIR") else "destacar"
+            saida.append({"d": d, "tipo": tipo, "c": codigo, "n": nome, "acao": acao})
+        url = j.get("@odata.nextLink")
+    return saida
+
+
 # ---------------------------------------------------------------- SharePoint
+def site_id(tk):
+    r = requests.get(f"{GRAPH}/sites/{SITE_HOST}:{SITE_PATH}", headers={"Authorization": f"Bearer {tk}"}, timeout=30)
+    r.raise_for_status()
+    return r.json()["id"]
+
+
 def arquivos_recentes(tk):
     """Devolve {tipo: (bytes, data_envio, nome)} com o arquivo mais recente de cada pasta, ou None se a biblioteca não existe."""
     h = {"Authorization": f"Bearer {tk}"}
-    site = requests.get(f"{GRAPH}/sites/{SITE_HOST}:{SITE_PATH}", headers=h, timeout=30)
-    site.raise_for_status()
-    drives = requests.get(f"{GRAPH}/sites/{site.json()['id']}/drives", headers=h, timeout=30)
+    drives = requests.get(f"{GRAPH}/sites/{site_id(tk)}/drives", headers=h, timeout=30)
     drives.raise_for_status()
     drive = next((d for d in drives.json().get("value", []) if d.get("name") == BIBLIOTECA), None)
     if not drive:
@@ -255,6 +334,7 @@ def main():
     ap.add_argument("--cadastro", help="JSON com a lista de produtores no formato do app (teste local)")
     ap.add_argument("--hoje", help="data de referência AAAA-MM-DD (teste local)")
     ap.add_argument("--saida", help="grava o JSON aberto neste caminho (teste local)")
+    ap.add_argument("--manual", help="JSON com correções manuais [{d, tipo, c, n, acao}] (teste local)")
     args = ap.parse_args()
 
     agora = datetime.now(FUSO)
@@ -267,13 +347,19 @@ def main():
         for tipo, caminho in zip(("abate", "leitao"), args.teste):
             with open(caminho, "rb") as fh:
                 arquivos[tipo] = (fh.read(), hoje, caminho)
+        manuais = []
+        if args.manual:
+            with open(args.manual, encoding="utf-8") as fh:
+                manuais = [dict(m, d=date.fromisoformat(m["d"])) for m in json.load(fh)]
     else:
         senha = obrigatoria("SENHA_FROTA")
         tk = token(obrigatoria("TENANT_ID"), obrigatoria("CLIENT_ID"), os.environ.get("CLIENT_SECRET", "").strip())
         arquivos = arquivos_recentes(tk)
-        if arquivos is None:
-            print(f"Biblioteca {BIBLIOTECA} não encontrada no site. Nada a fazer.")
+        manuais = ler_manual(tk, site_id(tk))
+        if arquivos is None and manuais is None:
+            print(f"Biblioteca {BIBLIOTECA} e lista {LISTA_MANUAL} não encontradas no site. Nada a fazer.")
             return
+        arquivos, manuais = arquivos or {}, manuais or []
         produtores, _, _ = filtrar(ler_lista(tk))
 
     casador = Casador(produtores)
@@ -293,6 +379,9 @@ def main():
         except Exception as e:  # PDF ilegível ou sem cabeçalho: recusa só este tipo
             prog["erros"][tipo] = "O último PDF enviado não pôde ser lido. Confira se é a impressão da seleção, com o cabeçalho."
             print(f"{tipo}: recusado ({type(e).__name__}).")
+
+    aplicar_manual(prog, manuais, produtores, hoje)
+    print(f"Correções manuais lidas: {len(manuais)}")
 
     if args.teste:
         if args.saida:

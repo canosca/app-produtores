@@ -340,6 +340,8 @@ function linhaNome(n, rotulo, porCodigo, nomeApp) {
     if (!p) t.className = "prog-fora";
     caixa.append(t);
     if (!p && n.s === "nao") { const o = document.createElement("div"); o.className = "prog-obs"; o.textContent = "Não encontrado no cadastro"; caixa.append(o); }
+    if (n.s === "retirado") { const o = document.createElement("div"); o.className = "prog-obs"; o.textContent = "Retirado da programação pelo escritório"; caixa.append(o); }
+    if (n.m) { const o = document.createElement("div"); o.className = "prog-obs"; o.textContent = "★ Incluído pelo escritório"; caixa.append(o); }
     if (p && n.s === "verificar") { const o = document.createElement("div"); o.className = "prog-obs"; o.textContent = "▲ Mais de um cadastro com este nome: confira o local"; caixa.append(o); }
     ln.append(caixa);
     if (p) {
@@ -375,13 +377,14 @@ function desenharProgramacao(nomeApp) {
       for (const it of dia.itens) {
         const li = document.createElement("li"); li.className = "prog-item";
         li.append(linhaNome(it, "", porCodigo, nomeApp));
-        const q = document.createElement("div"); q.className = "prog-obs"; q.textContent = it.q + (it.q === 1 ? " carga" : " cargas"); li.append(q);
+        if (it.q) { const q = document.createElement("div"); q.className = "prog-obs"; q.textContent = it.q + (it.q === 1 ? " carga" : " cargas"); li.append(q); }
         ul.append(li);
       }
     } else {
       for (const par of dia.pares) {
         const li = document.createElement("li"); li.className = "prog-item";
-        li.append(linhaNome(par.o, "Origem", porCodigo, nomeApp), linhaNome(par.d, "Destino", porCodigo, nomeApp));
+        if (par.m) li.append(linhaNome(par.o, "", porCodigo, nomeApp));
+        else li.append(linhaNome(par.o, "Origem", porCodigo, nomeApp), linhaNome(par.d, "Destino", porCodigo, nomeApp));
         if (par.q > 1) { const q = document.createElement("div"); q.className = "prog-obs"; q.textContent = par.q + " cargas"; li.append(q); }
         ul.append(li);
       }
