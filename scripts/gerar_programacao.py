@@ -9,7 +9,7 @@ O que faz:
        Abate  -> DATA e PRODUTOR
        Leitão -> Data, Origem e Destino
      Motorista, placa, GTA, lote e tipo não são lidos.
-  3. Casa cada nome com os produtores do app (lista Cad_Produtores, mesmas regras do gerar_dados.py).
+  3. Casa cada nome com os produtores do app (lista Produtores, mesmas regras do gerar_dados.py).
   4. Aplica as correções manuais da lista "Programacao_Manual" (Destacar ou Retirar um produtor em um dia).
   5. Mantém só os dias de hoje em diante e grava data/programacao.enc, criptografado com a senha da frota.
 
@@ -37,11 +37,11 @@ from datetime import date, datetime
 import requests
 
 sys.path.insert(0, os.path.dirname(__file__))
-from gerar_dados import FUSO, GRAPH, PASTA, SITE_HOST, SITE_PATH, criptografar, filtrar, ler_lista, obrigatoria, token  # noqa: E402
+from gerar_dados import FUSO, GRAPH, LISTA, PASTA, SITE_HOST, SITE_PATH, criptografar, filtrar, ler_lista, obrigatoria, token  # noqa: E402
 
 BIBLIOTECA = os.environ.get("BIBLIOTECA", "Programacao_App")
 LISTA_MANUAL = os.environ.get("LISTA_MANUAL", "Programacao_Manual")
-LISTA_CADASTRO = os.environ.get("LISTA", "Cad_Produtores")
+LISTA_CADASTRO = LISTA  # mesmo ID de lista usado por gerar_dados.py
 PASTAS = {"abate": "Abate", "leitao": "Leitao"}
 TAMANHO_MAX = 10 * 1024 * 1024  # 10 MB
 SEMELHANCA_MIN = 0.90

@@ -4,7 +4,8 @@ Rotina de atualização do App dos Produtores — Transcanossa.
 O que faz:
   1. Obtém um token do Microsoft Entra (aplicativo com permissão Sites.Selected, só leitura do site Central).
      Sem senha guardada: o GitHub prova a identidade da rotina ao Entra (credencial federada / OIDC).
-  2. Lê a lista Cad_Produtores do SharePoint via Microsoft Graph.
+  2. Lê a lista Produtores (antiga Cad_Produtores) do SharePoint via Microsoft Graph, localizada pelo ID
+     da lista: o nome exibido pode ser trocado sem parar a rotina.
   3. Mantém só os produtores com Ativo = Sim e com latitude/longitude válidas.
   4. Criptografa a lista com a senha da frota (PBKDF2-SHA256 + AES-256-GCM).
   5. Grava data/produtores.enc e data/versao.json, somente se algo mudou.
@@ -23,6 +24,7 @@ import hmac
 import json
 import os
 import sys
+import unicodedata
 from datetime import datetime, timezone, timedelta
 
 import requests
@@ -33,7 +35,8 @@ from cryptography.hazmat.primitives import hashes
 GRAPH = "https://graph.microsoft.com/v1.0"
 SITE_HOST = os.environ.get("SITE_HOST", "transcanossa.sharepoint.com")
 SITE_PATH = os.environ.get("SITE_PATH", "/sites/Central")
-LISTA = os.environ.get("LISTA", "Cad_Produtores")
+# ID da lista Produtores (antiga Cad_Produtores). O ID nunca muda, mesmo se a lista for renomeada.
+LISTA = os.environ.get("LISTA", "36ed7351-1064-4332-aa93-d7685520806b")
 ITERACOES = 100000  # equilíbrio entre proteção e velocidade em celulares simples
 PASTA = os.path.join(os.path.dirname(__file__), "..", "data")
 FUSO = timezone(timedelta(hours=-3))  # America/Sao_Paulo (sem horário de verão)
@@ -77,7 +80,7 @@ def ler_lista(tk):
     if site.status_code != 200:
         sys.exit(f"ERRO ao acessar o site ({site.status_code}). A permissão Sites.Selected foi concedida ao site?")
     site_id = site.json()["id"]
-    campos = "Title,Codigo,Municipio,Latitude,Longitude,Abate,Leitao,Ativo"
+    campos = "Title,Codigo,Municipio,Latitude,Longitude,Abate,Leitao,Operacao,TiposSuino,Ativo"
     url = f"{GRAPH}/sites/{site_id}/lists/{LISTA}/items?$expand=fields($select={campos})&$top=999"
     itens = []
     while url:
@@ -100,6 +103,27 @@ def coord(v, minimo, maximo):
     return round(x, 6)
 
 
+def lista_escolhas(v):
+    """Coluna de escolha múltipla: o Graph devolve uma lista de textos (ou nada, se vazia)."""
+    if isinstance(v, list):
+        return [str(x).strip() for x in v if str(x).strip()]
+    if isinstance(v, str) and v.strip():
+        return [x.strip() for x in v.split(";") if x.strip()]
+    return []
+
+
+def operacoes(f):
+    """Abate/Leitão pela coluna Operação (escolha múltipla). Enquanto ela estiver vazia, usa as colunas Sim/Não antigas."""
+    ops = [normalizar(x) for x in lista_escolhas(f.get("Operacao"))]
+    if ops:
+        return "ABATE" in ops, "LEITAO" in ops
+    return bool(f.get("Abate")), bool(f.get("Leitao"))
+
+
+def normalizar(t):
+    return "".join(c for c in unicodedata.normalize("NFD", t.upper()) if unicodedata.category(c) != "Mn")
+
+
 def filtrar(itens):
     saida, sem_coord, inativos = [], 0, 0
     for f in itens:
@@ -113,15 +137,20 @@ def filtrar(itens):
         nome = (f.get("Title") or "").strip()
         if not nome:
             continue
-        saida.append({
+        abate, leitao = operacoes(f)
+        p = {
             "c": f.get("Codigo") or "",
             "n": nome,
             "m": (f.get("Municipio") or "").strip(),
             "la": lat,
             "lo": lng,
-            "a": bool(f.get("Abate")),
-            "l": bool(f.get("Leitao")),
-        })
+            "a": abate,
+            "l": leitao,
+        }
+        tipos = lista_escolhas(f.get("TiposSuino"))
+        if tipos:
+            p["t"] = tipos
+        saida.append(p)
     saida.sort(key=lambda p: p["n"])
     return saida, sem_coord, inativos
 

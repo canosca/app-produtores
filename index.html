@@ -46,9 +46,9 @@ label.r{font-size:13px;color:var(--texto2)}
 .card{background:var(--sup);border:1px solid var(--linha);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
 .card h2{margin:0;font-size:18px;font-weight:700;line-height:1.25;overflow-wrap:anywhere}
 .mun{font-size:14px;color:var(--texto2)}
-.tags{display:flex;gap:6px}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
 .tag{font-size:13px;font-weight:600;padding:3px 10px;border-radius:999px}
-.t-ab{background:#E3E9F2;color:#2C4466}.t-le{background:#F3EBDD;color:#6E5530}
+.t-ab{background:#E3E9F2;color:#2C4466}.t-le{background:#F3EBDD;color:#6E5530}.t-tp{background:#fff;color:#4A5563;border:1px solid #D5DAE1;font-weight:500}
 .maps{display:flex;align-items:center;justify-content:center;gap:8px;height:48px;border-radius:10px;background:var(--pet);color:#FFF;font-size:16px;font-weight:600;text-decoration:none}
 .vazio{background:var(--sup);border:1px solid var(--linha);border-radius:12px;padding:20px;text-align:center;color:#4A5763;font-size:15px}
 .acesso{padding:32px 20px;display:flex;flex-direction:column;gap:20px;max-width:480px;width:100%;margin:0 auto}
@@ -409,6 +409,7 @@ function desenhar() {
     const tags = document.createElement("div"); tags.className = "tags";
     if (p.a) { const t = document.createElement("span"); t.className = "tag t-ab"; t.textContent = "Abate"; tags.append(t); }
     if (p.l) { const t = document.createElement("span"); t.className = "tag t-le"; t.textContent = "Leitão"; tags.append(t); }
+    for (const tipo of (p.t || [])) { const t = document.createElement("span"); t.className = "tag t-tp"; t.textContent = tipo; tags.append(t); }
     if (doDia.has(p.c)) { const t = document.createElement("span"); t.className = "tag t-dia"; t.textContent = "Programado hoje"; tags.append(t); }
     li.append(tags);
     const a = document.createElement("a"); a.className = "maps"; a.target = "_blank"; a.rel = "noopener";
