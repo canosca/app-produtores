@@ -5,7 +5,7 @@ on:
     - cron: "15 */2 * * *"   # a cada 2 horas (horário UTC; minuto 15 para evitar o pico de filas do GitHub)
   workflow_dispatch:           # botão "Run workflow" para atualizar na hora
   repository_dispatch:         # avisos do Power Automate
-    types: [lista-alterada, programacao-enviada]   # lista Cad_Produtores mudou | PDF novo na biblioteca Programacao_App
+    types: [lista-alterada, programacao-enviada]   # lista Produtores mudou | PDF novo na biblioteca Programacao_App
   push:
     branches: [main]
     paths-ignore: ["data/**"]  # alteração de código publica o app; dados são publicados pela própria rotina
