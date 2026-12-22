@@ -227,7 +227,7 @@ function aplicar(dados, pacote, online) {
   atualizadoEm = pacote.atualizado;
   $("telaAcesso").classList.add("oculto");
   $("telaLista").classList.remove("oculto");
-  if (online) status("ok", "●", "Lista atualizada em " + dataBR(atualizadoEm));
+  if (online) status("ok", "●", "Lista em dia. Última alteração no cadastro: " + dataBR(atualizadoEm));
   else status("at", "▲", "Verificando atualização… Lista salva de " + dataBR(atualizadoEm));
   desenhar();
 }
